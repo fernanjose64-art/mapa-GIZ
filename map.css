@@ -1,0 +1,2370 @@
+/* ===== Paleta (tema claro) ===== */
+:root {
+    --bg: #E6EFF5;                 /* mar: fondo de toda la página */
+    --vecino: #F6F5F1;             /* tierra de los países vecinos */
+    --text: #16324A;               /* azul oscuro para texto */
+    --text-muted: #5A6B7D;
+    --line: rgba(22, 50, 74, 0.10);
+    --petrol: #1F5F7A;             /* estado activo de pestañas */
+    --petrol-soft: rgba(46, 111, 142, 0.14);
+    --red: #C80E0F;                /* rojo del logo GIZ (extraído de img/logo.png): solo acentos puntuales */
+    --gold: #D4A017;               /* acento dorado/mostaza: hovers y detalles secundarios */
+    --gold-soft: rgba(212, 160, 23, 0.16);
+    --side: clamp(230px, 21vw, 320px); /* ancho de los paneles laterales (iguales, para centrar el mapa) */
+
+    /* El color de cada proyecto se define en data/proyectos.js (PROGRAMAS) y
+       llega a puntos, leyenda, chips y tooltip como la variable --c */
+    --ease: cubic-bezier(.4, 0, .2, 1);
+}
+
+html, body {
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Contenedor del SVG: llena el área central. Todo el zoom se hace
+   animando el viewBox desde js/mapa.js (sin transform CSS). */
+.container {
+    width: 100%;
+    height: 100%;
+}
+
+/* overflow visible: con zoom el mapa sigue por debajo de los paneles
+   de vidrio en vez de cortarse en el borde del SVG */
+.container svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    /* Nada del mapa (nombres de países y mares, etiquetas) se selecciona
+       como texto al arrastrar o hacer doble clic */
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+.container path {
+    fill: #3D7BE0;
+    stroke: #fff;
+    stroke-width: 2px;
+}
+
+/* ===== Países vecinos (data/vecinos.js) ===== */
+#vecinos {
+    pointer-events: none;
+}
+
+#vecinos path {
+    fill: var(--vecino);
+    stroke: #B4C1CC;
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+}
+
+/* Grosor en unidades del mapa: crece con el zoom, igual que el hueco que tapa.
+   El contorno de Guatemala (el primero) es el que más se separa. */
+#vecinos .relleno {
+    fill: none;
+    stroke: var(--vecino);
+    stroke-width: 5px;
+    stroke-linejoin: round;
+    vector-effect: none;
+}
+
+#vecinos .relleno.ancho {
+    stroke-width: 13px;
+}
+
+#vecinos .base {
+    fill: var(--bg);
+    stroke: none;
+}
+
+#vecinos text {
+    text-anchor: middle;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    user-select: none;
+    pointer-events: none;
+}
+
+.nombre-pais {
+    fill: #6B7A88;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.nombre-mar {
+    fill: #6F9AB5;
+    font-size: 13px;
+    font-style: italic;
+    letter-spacing: 0.06em;
+}
+
+/* ===== Departamentos: degradado sutil verde agua (oeste) → azul (este) =====
+   Los ids se repiten en #label_points, por eso van acotados a #features. */
+#features #HNOC { fill: #6CC3B9; } /* Ocotepeque */
+#features #HNCP { fill: #6CC2BB; } /* Copán */
+#features #HNLE { fill: #6DBEBF; } /* Lempira */
+#features #HNSB { fill: #6DBBC3; } /* Santa Bárbara */
+#features #HNIN { fill: #6DB9C6; } /* Intibucá */
+#features #HNCR { fill: #6DB7C9; } /* Cortés */
+#features #HNLP { fill: #6DB6CA; } /* La Paz */
+#features #HNCM { fill: #6EB3CE; } /* Comayagua */
+#features #HNVA { fill: #6EB3CF; } /* Valle */
+#features #HNYO { fill: #6EAFD3; } /* Yoro */
+#features #HNAT { fill: #6EAFD5; } /* Atlántida */
+#features #HNCH { fill: #6EADD6; } /* Choluteca */
+#features #HNFM { fill: #6FADD7; } /* Francisco Morazán */
+#features #HNEP { fill: #6EA7DB; } /* El Paraíso */
+#features #HNIB { fill: #6CA4DB; } /* Islas de la Bahía */
+#features #HNOL { fill: #679BD9; } /* Olancho */
+#features #HNCL { fill: #6394D7; } /* Colón */
+#features #HNGD { fill: #5C87D4; } /* Gracias a Dios */
+
+#features path {
+    cursor: pointer;
+    transition: fill 0.2s ease, opacity 0.2s var(--ease);
+    /* Bordes con grosor constante en pantalla aunque haya zoom */
+    vector-effect: non-scaling-stroke;
+}
+
+/* #map-content delante para ganarle en especificidad a los colores por id */
+#map-content #features path:hover {
+    fill: #2E6F8E;
+}
+
+/* Con un departamento en zoom, los demás se atenúan */
+svg.zoom-activo #features path:not(.depto-activo) {
+    opacity: 0.35;
+}
+
+/* Con la ficha abierta, el contraste es mayor */
+svg.ficha-activa #features path:not(.depto-activo) {
+    opacity: 0.25;
+}
+
+/* ===== Puntos de proyecto (generados por js/mapa.js) =====
+   Cada <g class="marker"> lleva transform="translate(x y) scale(u)",
+   así que las medidas de aquí son píxeles de pantalla. */
+.marker {
+    cursor: pointer;
+    outline: none;
+    transition: opacity 0.18s var(--ease);
+}
+
+.marker-body {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 0.18s var(--ease), opacity 0.18s var(--ease);
+}
+
+/* Sombra del punto: círculo semitransparente (más liviano que filter: drop-shadow) */
+.marker-sombra {
+    fill: rgba(22, 50, 74, 0.22);
+    pointer-events: none;
+}
+
+.marker-dot {
+    fill: var(--c);
+    stroke: #fff;
+    stroke-width: 2px;
+}
+
+/* Área de clic más grande que el punto, invisible */
+.marker-hit {
+    fill: transparent;
+    stroke: none;
+}
+
+/* Halo suave al pasar el cursor / con foco / seleccionado */
+.marker-halo {
+    fill: var(--c);
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    pointer-events: none;
+    transition: transform 0.18s var(--ease), opacity 0.18s var(--ease);
+}
+
+.marker:hover .marker-halo,
+.marker:focus-visible .marker-halo,
+.marker.activo .marker-halo,
+.marker.seleccionado .marker-halo {
+    transform: scale(1.55);
+    opacity: 0.28;
+}
+
+.marker:hover .marker-body,
+.marker:focus-visible .marker-body,
+.marker.activo .marker-body,
+.marker.seleccionado .marker-body {
+    transform: scale(1.15);
+}
+
+/* Anillo de foco para teclado */
+.marker:focus-visible .marker-dot {
+    stroke: var(--text);
+}
+
+/* Fuera del filtro: se encoge y desvanece */
+.marker.oculto .marker-body {
+    transform: scale(0.2);
+    opacity: 0;
+}
+
+.marker.oculto {
+    pointer-events: none;
+}
+
+#label_points {
+    pointer-events: none;
+}
+
+/* Con la lista de manuales abierta desde el punto, el resto del mapa se atenúa */
+svg.manuales-activo #features path:not(.depto-oficina),
+svg.manuales-activo .marker:not(.seleccionado) {
+    opacity: 0.3;
+}
+
+svg.manuales-activo #features path.depto-oficina {
+    opacity: 1;
+}
+
+/* ===== Modo calibración (?debug=1) ===== */
+.debug-ciudad path {
+    stroke: #C80E0F;
+    stroke-width: 2px;
+}
+
+.debug-ciudad text {
+    font: 700 11px system-ui, sans-serif;
+    fill: #C80E0F;
+    paint-order: stroke;
+    stroke: #fff;
+    stroke-width: 3px;
+}
+
+.debug-ciudad.mal path { stroke: #000; }
+
+#debug-panel {
+    position: fixed;
+    left: 16px;
+    bottom: 70px;
+    z-index: 200;
+    max-width: 360px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+#debug-panel .ok { color: #1D7A4F; }
+#debug-panel .mal { color: #C80E0F; }
+
+/* ===== Modal: tarjeta única, plana y minimalista ===== */
+
+/* Overlay translúcido con blur suave: el mapa con zoom se sigue viendo
+   detrás. En escritorio la ficha va a la derecha y el departamento se
+   encuadra en el espacio libre de la izquierda (ver focoLibre() en mapa.js). */
+#modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 24px;
+    box-sizing: border-box;
+    background: rgba(22, 50, 74, 0.10);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    opacity: 0;
+    transition: opacity 0.3s var(--ease);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+#modal-overlay[hidden] {
+    display: none;
+}
+
+#modal-overlay.visible {
+    opacity: 1;
+}
+
+/* Ficha: una columna de datos (sin fotos) o datos | fotos (con imágenes).
+   En escritorio va anclada a la derecha; el mapa queda visible a la izquierda. */
+#modal-box {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr); /* permite que max-height recorte y la info haga scroll */
+    width: min(620px, 100%);
+    max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
+    box-sizing: border-box;
+    background: #FFFFFF;
+    border-radius: 20px;
+    box-shadow: 0 18px 50px rgba(22, 50, 74, 0.18);
+    overflow: hidden;
+    /* Entrada: fade + leve escala (la opacidad la pone el overlay) */
+    transform: scale(0.96) translateY(8px);
+    transition: transform 0.35s var(--ease);
+}
+
+#modal-overlay.visible #modal-box {
+    transform: none;
+}
+
+/* Botón ✕ en la esquina superior derecha (puede quedar sobre la foto,
+   por eso lleva fondo blanco propio) */
+#modal-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 3;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    color: #334155;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+#modal-close:hover {
+    background: var(--red);
+    color: #FFFFFF;
+}
+
+/* --- Columna de información (scroll interno) --- */
+#modal-info {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 30px 32px 32px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(22, 50, 74, 0.2) transparent;
+}
+
+/* Encabezado */
+#modal-lugar {
+    margin: 0 44px 8px 0;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+#modal-info h3 {
+    margin: 0 44px 0 0;
+    color: var(--text);
+    font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+}
+
+/* Acento rojo GIZ puntual bajo el título */
+#modal-info h3::after {
+    content: "";
+    display: block;
+    width: 36px;
+    height: 3px;
+    margin-top: 12px;
+    border-radius: 2px;
+    background: var(--red);
+}
+
+#modal-fecha {
+    margin: 10px 0 0;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+}
+
+#modal-lugar:empty,
+#modal-fecha:empty {
+    display: none;
+}
+
+/* Chips: programa, tipo */
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 14px;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+}
+
+/* Programa: tinte del color de sus puntos, con el texto siempre oscuro */
+.chip-proyecto {
+    background: rgba(22, 50, 74, 0.06);
+    background: color-mix(in srgb, var(--c) 16%, #fff);
+    color: var(--text);
+}
+
+.chip-dato {
+    background: var(--petrol-soft);
+    color: var(--petrol);
+}
+
+.chip-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--c);
+}
+
+/* Indicadores clave (KPI) */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.kpi-grid[hidden] {
+    display: none;
+}
+
+.kpi {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 74px;
+    padding: 12px 14px;
+    box-sizing: border-box;
+    border-radius: 14px;
+    background: #F5F7FA;
+    border: 1px solid var(--line);
+}
+
+.kpi-label {
+    color: var(--text-muted);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+}
+
+.kpi-valor {
+    color: var(--text);
+    font-size: 1.3rem;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.kpi-valor small {
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+
+/* Dato que todavía no existe: gris claro en vez de "0" */
+.kpi.pendiente .kpi-valor {
+    color: #A3AFBC;
+    font-size: 0.86rem;
+    font-weight: 600;
+}
+
+/* Secciones */
+.ficha-seccion {
+    margin-top: 26px;
+}
+
+.ficha-seccion[hidden] {
+    display: none;
+}
+
+.ficha-seccion h4 {
+    margin: 0 0 10px;
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.ficha-seccion-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.ficha-seccion-head h4 {
+    margin: 0;
+}
+
+/* Gráficos: pestañas pequeñas tipo píldora */
+.graf-tabs {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(22, 50, 74, 0.05);
+}
+
+.graf-tab {
+    padding: 4px 12px;
+    border: none;
+    border-radius: 999px;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.graf-tab:hover {
+    color: var(--text);
+}
+
+/* Pestaña activa: blanca con subrayado rojo GIZ como acento */
+.graf-tab.activa {
+    background: #fff;
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(22, 50, 74, 0.12), inset 0 -2px 0 var(--red);
+}
+
+.graf-tab:focus-visible {
+    outline: 2px solid var(--petrol);
+    outline-offset: 1px;
+}
+
+#graf-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 14px 14px 10px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+}
+
+.graf-figura {
+    margin: 0;
+}
+
+.graf-figura figcaption {
+    margin-bottom: 6px;
+    color: var(--text);
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.graf-lienzo {
+    position: relative;
+}
+
+/* Total en el centro de la dona */
+.graf-centro {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    text-align: center;
+}
+
+.graf-centro strong {
+    color: var(--text);
+    font-size: 1rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.graf-centro span {
+    color: var(--text-muted);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* Descripción */
+#modal-resumen p {
+    margin: 0 0 10px;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: #334155;
+}
+
+#modal-resumen p:last-child {
+    margin-bottom: 0;
+}
+
+/* Sin descripción: bloque discreto con las observaciones como resumen */
+#modal-resumen.placeholder {
+    padding: 14px 16px;
+    border: 1px dashed rgba(22, 50, 74, 0.2);
+    border-radius: 12px;
+    background: #FAFBFC;
+}
+
+#modal-resumen .placeholder-titulo {
+    margin-bottom: 4px;
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* Ficha técnica: pares clave–valor */
+#ficha-tecnica {
+    display: grid;
+    grid-template-columns: minmax(110px, max-content) minmax(0, 1fr);
+    gap: 0;
+    margin: 0;
+}
+
+#ficha-tecnica dt,
+#ficha-tecnica dd {
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+    font-size: 0.84rem;
+}
+
+#ficha-tecnica dt {
+    padding-right: 16px;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+#ficha-tecnica dd {
+    margin: 0;
+    color: var(--text);
+}
+
+#ficha-tecnica dd.pendiente {
+    color: #A3AFBC;
+}
+
+/* --- Galería: cuadro 16:9 al final de la ficha --- */
+#carrusel {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    overflow: hidden;
+    background: #F1F5F9;
+}
+
+#carrusel-slides {
+    position: absolute;
+    inset: 0;
+}
+
+#carrusel-slides img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    object-fit: cover;
+    opacity: 0;
+    cursor: zoom-in;
+    transition: opacity 0.6s ease;
+}
+
+/* Solo la foto visible recibe el clic */
+#carrusel-slides img:not(.activa) {
+    pointer-events: none;
+}
+
+#carrusel-slides img.activa {
+    opacity: 1;
+}
+
+.carrusel-vacio {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748B;
+    font-size: 0.9rem;
+}
+
+/* Flechas laterales discretas */
+.carrusel-flecha {
+    position: absolute;
+    top: 50%;
+    z-index: 2;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0 3px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.8);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); /* visibles también sobre fotos claras */
+    color: #334155;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+    transform: translateY(-50%);
+    opacity: 0.75;
+    transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+#carrusel-prev { left: 12px; }
+#carrusel-next { right: 12px; }
+
+#carrusel:hover .carrusel-flecha {
+    opacity: 1;
+}
+
+.carrusel-flecha:hover {
+    background: #FFFFFF;
+}
+
+.carrusel-flecha[hidden] {
+    display: none;
+}
+
+#modal-close:focus-visible,
+#visor-close:focus-visible,
+.carrusel-flecha:focus-visible,
+#carrusel-dots .dot:focus-visible {
+    outline: 2px solid #0F4C5C;
+    outline-offset: 2px;
+}
+
+/* Puntos indicadores */
+#carrusel-dots {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    z-index: 2;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.25);
+}
+
+#carrusel-dots:empty {
+    display: none;
+}
+
+#carrusel-dots .dot {
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.55);
+    cursor: pointer;
+    transition: width 0.3s ease, background 0.3s ease;
+}
+
+#carrusel-dots .dot.activa {
+    width: 18px;
+    background: #FFFFFF;
+}
+
+/* Foto ampliada: pantalla completa con fondo oscuro */
+#visor {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 56px 24px;
+    box-sizing: border-box;
+    background: rgba(10, 18, 28, 0.92);
+}
+
+#visor[hidden] {
+    display: none;
+}
+
+#visor-img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+#visor-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.15);
+    color: #FFFFFF;
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+#visor-close:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+/* Móvil: la ficha ocupa la pantalla completa con scroll interno */
+@media (max-width: 760px) {
+    #modal-overlay {
+        padding: 0;
+    }
+    #modal-box {
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        max-height: none;
+        border-radius: 0;
+    }
+    #modal-info {
+        padding: 22px 20px 28px;
+    }
+    .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+/* ===== Estructura general (dashboard) ===== */
+
+/* Ocupa todo el viewport. Empieza en (0,0) para que el tooltip,
+   que se posiciona con pageX/pageY, siga cayendo en el lugar correcto. */
+#page-wrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    height: 100vh;
+    height: 100dvh;
+    padding: 16px;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+/* Solo para lectores de pantalla */
+.solo-lector {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* Paneles "liquid glass" en tema claro */
+.glass-panel {
+    position: relative;
+    z-index: 10;
+    box-sizing: border-box;
+    color: var(--text);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.74));
+    /* Desenfoque corto: se recalcula cada vez que el mapa se mueve debajo */
+    -webkit-backdrop-filter: blur(10px) saturate(170%);
+    backdrop-filter: blur(10px) saturate(170%);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    box-shadow:
+        0 10px 30px rgba(22, 50, 74, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* --- Barra superior --- */
+#topbar {
+    z-index: 20;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 10px 12px;
+    border-radius: 18px;
+}
+
+/* El tamaño se ajusta con height; aspect-ratio es el del PNG (645 x 504) y
+   reserva el ancho antes de que cargue la imagen */
+#logo {
+    flex: none;
+    display: block;
+    height: 58px;
+    width: auto;
+    /* Lo acerca al filtro "Todos"; en pantallas angostas queda en 0 */
+    margin-left: clamp(0px, calc((100vw - 1200px) * 0.15), 40px);
+    aspect-ratio: 645 / 504;
+    object-fit: contain;
+}
+
+#programa-nav {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+#programa-nav::-webkit-scrollbar {
+    display: none;
+}
+
+#programa-nav ul {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: max-content;
+    margin: 0 auto;
+    padding: 0;
+    list-style: none;
+}
+
+/* Menú "Más ▾" con los filtros que no caben en la barra */
+#filtro-mas {
+    flex: none;
+    margin-left: auto;
+}
+
+#filtro-mas[hidden] {
+    display: none;
+}
+
+#menu-mas {
+    position: fixed;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 170px;
+    margin: 0;
+    padding: 8px;
+    list-style: none;
+    border-radius: 16px;
+}
+
+#menu-mas[hidden] {
+    display: none;
+}
+
+#menu-mas .filtro-chip {
+    width: 100%;
+}
+
+/* Botones de filtro: programas (arriba) y tipos (abajo) */
+.filtro-chip,
+.region-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 12px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: rgba(22, 50, 74, 0.05);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.filtro-chip:hover,
+.region-tab:hover {
+    border-color: rgba(22, 50, 74, 0.25);
+}
+
+/* Activo: tinte del color del programa, o petróleo si no tiene */
+.filtro-chip.activa,
+.region-tab.activa {
+    background: var(--petrol-soft);
+    background: color-mix(in srgb, var(--c, var(--petrol)) 18%, #fff);
+    border-color: var(--c, var(--petrol));
+}
+
+/* Mismo color y borde blanco que los puntos del mapa */
+.filtro-punto {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    box-sizing: border-box;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px rgba(22, 50, 74, 0.18);
+    background: var(--c);
+}
+
+.filtro-n {
+    color: var(--text-muted);
+    font-size: 0.74rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.filtro-sigla {
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--petrol);
+    color: #fff;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+/* Pestaña "Manual": esquina derecha del encabezado, opuesta al logo */
+#btn-manual {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    border: 1px solid var(--red);
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+#btn-manual svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+}
+
+#btn-manual:hover,
+#btn-manual.seleccionado {
+    background: #fff;
+    color: var(--red);
+}
+
+#btn-manual:focus-visible,
+.region-tab:focus-visible,
+.filtro-chip:focus-visible,
+#zoom-reset:focus-visible {
+    outline: 2px solid var(--petrol);
+    outline-offset: 2px;
+}
+
+/* --- Área principal: (libre) | mapa | estadísticas ---
+   La columna izquierda queda libre, con los países vecinos de fondo. Tiene el
+   mismo ancho que la derecha para que el mapa siga centrado en la pantalla. */
+#dashboard {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
+    gap: 16px;
+}
+
+#panel-stats {
+    grid-column: 3;
+    border-radius: 20px;
+    padding: 28px;
+    transition: transform 0.45s var(--ease), opacity 0.45s var(--ease);
+}
+
+/* Al abrir un proyecto las estadísticas salen hacia el lado
+   (y el resto de controles del mapa se desvanece) */
+body.ficha-abierta #panel-stats {
+    transform: translateX(40px);
+    opacity: 0;
+}
+
+#filtros-tipo,
+#zoom-reset {
+    transition: opacity 0.35s var(--ease);
+}
+
+body.ficha-abierta #filtros-tipo,
+body.ficha-abierta #zoom-reset {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* --- Panel derecho: estadísticas ---
+   Usa los mismos colores del mapa: un punto por proyecto y un tramo por
+   departamento (los crea js/mapa.js). Lo que el filtro deja fuera se apaga. */
+#panel-stats {
+    align-self: center;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.stat-cifra {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    margin: 0 0 12px;
+}
+
+.stat-num {
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-principal .stat-num {
+    font-size: 3.5rem;
+}
+
+.stat-label {
+    color: var(--text-muted);
+    font-size: 0.86rem;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.stat-principal .stat-label {
+    color: var(--text);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.stat-puntos {
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    gap: 4px;
+    max-width: 300px;
+}
+
+.stat-puntos i {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--c);
+}
+
+.stat-tramos {
+    display: flex;
+    gap: 3px;
+    max-width: 300px;
+}
+
+.stat-tramos i {
+    flex: 1 1 0;
+    height: 12px;
+    border-radius: 3px;
+    background: var(--c);
+}
+
+.stat-puntos i,
+.stat-tramos i {
+    transition: background 0.35s var(--ease);
+}
+
+.stat-puntos i.apagado,
+.stat-tramos i.apagado {
+    background: rgba(22, 50, 74, 0.12);
+}
+
+.stat-filas {
+    margin: 0;
+}
+
+.stat-filas > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+}
+
+.stat-filas > div:last-child {
+    padding-bottom: 0;
+}
+
+.stat-filas dd {
+    flex: none;
+    margin: 0;
+    font-size: 0.86rem;
+    font-weight: 600;
+}
+
+.stat-filas .stat-num {
+    font-size: 1.35rem;
+}
+/* --- Mapa --- */
+/* Sin overflow:hidden: al hacer zoom el mapa pasa por debajo de los
+   paneles de vidrio, que lo desenfocan (por eso van con z-index mayor). */
+/* Columna: SVG arriba (ocupa todo el alto libre) y franja de filtros debajo.
+   Así el SVG es exactamente el hueco entre tarjetas, header y filtros, y la
+   vista país se centra ahí sin que los filtros tapen el sur del país. */
+#map-stage {
+    grid-column: 2;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#map-stage .container {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+}
+
+/* Franja inferior: filtros por tipo, centrados bajo el mapa. Ocupa su propio
+   espacio (no se superpone al SVG) y puede partirse en varias líneas. Su alto
+   define el tamaño del mapa: si cambia, el mapa crece o se achica. */
+#map-footer {
+    position: relative;
+    z-index: 10;
+    flex: none;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    min-width: 0;
+}
+
+#filtros-tipo {
+    max-width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 4px;
+    border-radius: 22px;
+}
+
+/* Portátiles: filtros más compactos para que los programas quepan arriba */
+@media (max-width: 1500px) {
+    #topbar {
+        gap: 12px;
+    }
+    .filtro-chip,
+    .region-tab {
+        gap: 5px;
+        padding: 6px 9px;
+        font-size: 0.76rem;
+    }
+    #programa-nav ul {
+        gap: 4px;
+    }
+}
+
+@media (max-width: 640px) {
+    /* Logo y pestaña Manual arriba; los programas, en su propia fila */
+    #topbar {
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    #programa-nav {
+        order: 1;
+        flex-basis: 100%;
+    }
+    #filtros-tipo {
+        gap: 4px;
+        padding: 6px;
+        border-radius: 18px;
+    }
+}
+/* Pantallas de ~1280 px (1920 con escala de Windows al 150 %): todo en una línea */
+@media (min-width: 961px) and (max-width: 1360px) {
+    #logo {
+        height: 52px;
+    }
+    #btn-manual {
+        padding: 8px 13px;
+    }
+    .filtro-chip,
+    .region-tab {
+        padding: 5px 7px;
+        font-size: 0.74rem;
+    }
+    .filtro-n {
+        font-size: 0.7rem;
+    }
+    #programa-nav ul,
+    #filtros-tipo {
+        gap: 3px;
+    }
+}
+
+/* Más angosto: los tipos usan también la columna libre de la izquierda */
+@media (min-width: 961px) and (max-width: 1220px) {
+    #map-footer {
+        margin-left: calc(-1 * var(--side));
+    }
+}
+
+/* Pantallas bajas: estadísticas más compactas para que no se corten */
+@media (min-width: 961px) and (max-height: 700px) {
+    #panel-stats {
+        gap: 18px;
+        padding: 22px 24px;
+    }
+    .stat-principal .stat-num {
+        font-size: 3rem;
+    }
+}
+
+/* Departamentos sin proyectos del filtro activo */
+svg.filtro-activo #features path.sin-proyectos {
+    opacity: 0.4;
+}
+
+/* Arrastre del mapa con clic sostenido (zoom con la rueda) */
+svg.arrastrando,
+svg.arrastrando * {
+    cursor: grabbing !important;
+}
+
+/* Botón para volver al mapa completo (solo visible con un departamento en zoom) */
+#zoom-reset {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 6px 6px 16px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    animation: reset-entrada 0.3s ease;
+}
+
+#zoom-reset[hidden] {
+    display: none;
+}
+
+.zoom-reset-x {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgba(22, 50, 74, 0.06);
+    font-size: 1.1rem;
+    line-height: 1;
+    transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+#zoom-reset:hover .zoom-reset-x {
+    background: var(--red);
+    color: #fff;
+    transform: rotate(90deg);
+}
+
+@keyframes reset-entrada {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* --- Pantallas angostas: mapa arriba, paneles debajo, con scroll --- */
+@media (max-width: 960px) {
+    #page-wrap {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+    }
+    #dashboard {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    #map-stage {
+        grid-column: 1;
+        order: -1;
+        height: 60vh;
+        overflow: hidden;
+        border-radius: 18px;
+    }
+    #panel-stats {
+        grid-column: 1;
+        align-self: stretch;
+        padding: 22px;
+    }
+    #panel-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+        align-items: end;
+        gap: 24px 32px;
+    }
+    .stat-filas {
+        grid-column: 1 / -1;
+    }
+    #logo {
+        height: 46px;
+    }
+}
+/* ===== Tooltip de los puntos =====
+   position: fixed; js/mapa.js lo coloca sobre el punto y lo reubica
+   para que no se salga de la pantalla. */
+#tooltip {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 80;
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    max-width: min(340px, calc(100vw - 24px));
+    padding: 9px 13px 10px 11px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(22, 50, 74, 0.08);
+    box-shadow: 0 8px 24px rgba(22, 50, 74, 0.16);
+    color: var(--text);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+#tooltip.visible {
+    opacity: 1;
+    transform: none;
+}
+
+.tt-dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin-top: 4px;
+    border-radius: 50%;
+    box-sizing: border-box;
+    background: var(--c);
+}
+.tt-texto {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.tt-titulo {
+    font-size: 0.84rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.tt-lugar {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    line-height: 1.3;
+}
+
+.tt-lugar:empty {
+    display: none;
+}
+
+/* ===== Lista de manuales y guías =====
+   Se despliega bajo la pestaña "Manual" o al lado del punto de la oficina
+   (js/mapa.js le da left/top). En móvil (≤ 640 px) es una hoja inferior. */
+#manuales-panel {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 70;
+    display: flex;
+    flex-direction: column;
+    width: 372px;
+    max-height: min(480px, calc(100vh - 24px));
+    box-sizing: border-box;
+    border-radius: 14px;
+    background: #fff;
+    border: 1px solid rgba(22, 50, 74, 0.08);
+    box-shadow: 0 12px 32px rgba(22, 50, 74, 0.2);
+    color: var(--text);
+    opacity: 0;
+    transition: opacity 0.16s ease;
+}
+
+#manuales-panel[hidden] {
+    display: none;
+}
+
+#manuales-panel.visible {
+    opacity: 1;
+}
+
+/* Desde la pestaña: empieza más abajo y no lleva flecha */
+#manuales-panel.desde-pestana {
+    max-height: min(480px, calc(100vh - 100px));
+}
+
+#manuales-panel.desde-pestana::before {
+    display: none;
+}
+
+/* Flecha hacia el punto */
+#manuales-panel::before {
+    content: "";
+    position: absolute;
+    left: -6px;
+    top: var(--flecha-y, 50%);
+    width: 12px;
+    height: 12px;
+    margin-top: -6px;
+    background: #fff;
+    border-left: 1px solid rgba(22, 50, 74, 0.08);
+    border-bottom: 1px solid rgba(22, 50, 74, 0.08);
+    transform: rotate(45deg);
+}
+
+#manuales-panel.a-izquierda::before {
+    left: auto;
+    right: -6px;
+    transform: rotate(225deg);
+}
+
+.manuales-cabecera {
+    flex: none;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 12px 12px 16px;
+    border-bottom: 1px solid var(--line);
+}
+
+.manuales-encabezado {
+    min-width: 0;
+}
+
+#manuales-titulo {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+#manuales-resumen {
+    margin: 3px 0 0;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+
+#manuales-cerrar {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 50%;
+    background: var(--petrol-soft);
+    color: var(--text);
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.16s ease;
+}
+
+#manuales-cerrar:hover {
+    background: rgba(46, 111, 142, 0.26);
+}
+
+/* Si no caben todos: scroll interno */
+#manuales-lista {
+    flex: 0 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    overflow-y: auto;
+}
+
+.manual-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 54px;
+    padding: 8px 10px;
+    box-sizing: border-box;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.16s ease;
+}
+
+.manual-item:hover,
+.manual-item:focus-visible {
+    background: var(--petrol-soft);
+}
+
+.manual-item:focus-visible,
+#manuales-cerrar:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+}
+
+.manual-texto {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.manual-nombre {
+    font-size: 0.86rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.manual-detalle {
+    color: var(--text-muted);
+    font-size: 0.74rem;
+}
+
+@media (max-width: 640px) {
+    #manuales-panel,
+    #manuales-panel.desde-pestana {
+        top: auto;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: auto;
+        max-height: 70vh;
+        border-radius: 16px 16px 0 0;
+        transform: translateY(16px);
+        transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    #manuales-panel.visible {
+        transform: none;
+    }
+
+    #manuales-panel::before {
+        display: none;
+    }
+
+    #manuales-lista {
+        flex: 1 1 auto;
+    }
+}
+
+/* Punto de las oficinas de GIZ (punto rojo simple) */
+.oficina {
+    --c: var(--red);
+}
+
+/* .container path pinta todos los paths del mapa: aquí se anula */
+.container path.oficina-icono {
+    fill: #fff;
+    stroke: none;
+    pointer-events: none;
+}
+
+.manual-icono {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: rgba(200, 14, 15, 0.08);
+    color: var(--red);
+}
+
+.manual-icono svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.manual-desc {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    color: var(--text-muted);
+    font-size: 0.76rem;
+    line-height: 1.3;
+}
+
+.manual-desc:empty,
+.manual-detalle:empty {
+    display: none;
+}
+
+/* ===== Manual en PDF: modal grande con las páginas en canvas ===== */
+html.pdf-abierto {
+    overflow: hidden;
+}
+
+#pdf-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 110;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10, 18, 28, 0.58);
+    opacity: 0;
+    transition: opacity 0.18s var(--ease);
+}
+
+#pdf-overlay[hidden] {
+    display: none;
+}
+
+#pdf-overlay.visible {
+    opacity: 1;
+}
+
+#pdf-modal {
+    display: flex;
+    flex-direction: column;
+    width: 88vw;
+    height: 90vh;
+    height: 90dvh;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 18px 50px rgba(10, 18, 28, 0.35);
+    color: var(--text);
+    transform: scale(0.98) translateY(6px);
+    transition: transform 0.18s var(--ease);
+}
+
+#pdf-overlay.visible #pdf-modal {
+    transform: none;
+}
+
+#pdf-cabecera {
+    flex: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 10px 16px;
+    padding: 14px 14px 14px 24px;
+    border-bottom: 1px solid var(--line);
+}
+
+#pdf-encabezado {
+    min-width: 0;
+}
+
+#pdf-detalle {
+    margin: 0 0 3px;
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+#pdf-detalle:empty {
+    display: none;
+}
+
+#pdf-titulo {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    margin: 0;
+    font-size: 1.08rem;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+}
+
+/* Acento rojo GIZ, igual que en la ficha de proyecto */
+#pdf-encabezado::after {
+    content: "";
+    display: block;
+    width: 36px;
+    height: 3px;
+    margin-top: 7px;
+    border-radius: 2px;
+    background: var(--red);
+}
+
+#pdf-controles {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.pdf-grupo {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 36px;
+    padding: 3px;
+    box-sizing: border-box;
+    border-radius: 999px;
+    background: rgba(22, 50, 74, 0.05);
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+#pdf-pagina {
+    padding: 3px 13px;
+}
+
+#pdf-zoom {
+    min-width: 46px;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.pdf-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+
+.pdf-btn-suelto {
+    width: 36px;
+    height: 36px;
+    background: rgba(22, 50, 74, 0.05);
+}
+
+.pdf-btn svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.pdf-btn:hover:not(:disabled) {
+    background: var(--gold-soft);
+}
+
+.pdf-btn.activa {
+    background: var(--petrol-soft);
+    color: var(--petrol);
+}
+
+.pdf-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+#pdf-cerrar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    color: #334155;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+#pdf-cerrar:hover {
+    background: var(--red);
+    color: #fff;
+}
+
+.pdf-btn:focus-visible,
+#pdf-cerrar:focus-visible {
+    outline: 2px solid var(--petrol);
+    outline-offset: 1px;
+}
+
+/* Barra fina mientras se carga el documento o se dibujan páginas */
+#pdf-progreso {
+    flex: none;
+    height: 2px;
+    margin-bottom: -2px;
+    position: relative;
+    z-index: 1;
+    overflow: hidden;
+}
+
+#pdf-progreso::after {
+    content: "";
+    display: block;
+    width: 30%;
+    height: 100%;
+    background: var(--petrol);
+    animation: pdf-progreso 1.1s var(--ease) infinite;
+}
+
+@keyframes pdf-progreso {
+    from { transform: translateX(-100%); }
+    to   { transform: translateX(340%); }
+}
+
+/* Área de lectura: blanca como el modal, sin marco ni fondo de visor */
+#pdf-paginas {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(22, 50, 74, 0.2) transparent;
+    outline: none;
+}
+
+#pdf-paginas:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--petrol);
+}
+
+/* width max-content: con zoom alto, las páginas anchas se recorren con scroll */
+#pdf-lienzos {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    min-width: 100%;
+    padding: 12px;
+    box-sizing: border-box;
+}
+
+#pdf-lienzos:empty {
+    display: none;
+}
+
+.pdf-pagina {
+    position: relative;
+    flex: none;
+    background: #fff;
+}
+
+.pdf-pagina canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Página todavía sin dibujar: un círculo discreto */
+.pdf-pagina:not(.lista):not(.con-error)::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 2px solid var(--line);
+    border-top-color: var(--petrol);
+    animation: pdf-giro 0.8s linear infinite;
+}
+
+@keyframes pdf-giro {
+    to { transform: rotate(360deg); }
+}
+
+#pdf-aviso {
+    max-width: 440px;
+    margin: 12vh auto 0;
+    padding: 0 24px;
+    text-align: center;
+}
+
+#pdf-aviso[hidden] {
+    display: none;
+}
+
+#pdf-aviso strong {
+    font-size: 1.05rem;
+}
+
+#pdf-aviso p {
+    margin: 8px 0 0;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.55;
+}
+
+@media (max-width: 760px) {
+    #pdf-modal {
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        border-radius: 0;
+    }
+    #pdf-cabecera {
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding: 12px 12px 10px 16px;
+    }
+    #pdf-controles {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-content: space-between;
+    }
+    #pdf-lienzos {
+        gap: 6px;
+        padding: 6px;
+    }
+    .pdf-btn {
+        width: 34px;
+        height: 34px;
+    }
+    .pdf-grupo,
+    .pdf-btn-suelto {
+        min-height: 40px;
+    }
+    .pdf-btn-suelto {
+        width: 40px;
+        height: 40px;
+    }
+}
+
+/* ===== Movimiento reducido: sin animaciones, solo cambios directos ===== */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0s !important;
+        animation-duration: 0s !important;
+        animation-iteration-count: 1 !important;
+    }
+}
+
+
+/* ===== Panel de estadísticas: estudios, capacitaciones y manuales =====
+   Misma tipografía que "departamentos", en tres columnas separadas por
+   una línea fina (sin cajas, como el resto del panel). */
+.stat-trabajos {
+    display: flex;
+    justify-content: space-between;
+}
+
+.stat-trabajos p {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0 0 0 clamp(8px, 0.9vw, 12px);
+}
+
+.stat-trabajos p:first-child {
+    padding-left: 0;
+}
+
+.stat-trabajos p:not(:last-child) {
+    padding-right: clamp(8px, 0.9vw, 12px);
+}
+
+.stat-trabajos p + p {
+    border-left: 1px solid var(--line);
+}
+
+.stat-trabajos .stat-label {
+    font-size: 0.78rem;
+    white-space: nowrap;
+}
+
+/* Panel más angosto (pantallas de 1400 px o menos): cifras y textos más compactos */
+@media (min-width: 961px) and (max-width: 1400px) {
+    .stat-trabajos .stat-num { font-size: 1.6rem; }
+    .stat-trabajos .stat-label { font-size: 0.7rem; }
+    .stat-trabajos p { padding-left: 7px; }
+    .stat-trabajos p:not(:last-child) { padding-right: 7px; }
+    .stat-trabajos p:first-child { padding-left: 0; }
+}
+
+@media (max-width: 960px) {
+    .stat-trabajos { grid-column: 1 / -1; }
+}
+
+/* ===== Ficha: componentes en tarjetas ===== */
+.comp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px;
+}
+
+.comp-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px 14px;
+    border-radius: 14px;
+    background: #F5F7FA;
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--c);
+    transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+.comp-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(22, 50, 74, 0.10);
+}
+
+.comp-cab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.comp-cab h5 {
+    margin: 0;
+    color: var(--text);
+    font-size: 0.86rem;
+    font-weight: 700;
+}
+
+.comp-tipo {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--c) 14%, #fff);
+    color: var(--c);
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+}
+
+.comp-valor {
+    margin: 0;
+    color: var(--text);
+    font-size: 1.2rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.comp-valor small {
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+}
+
+.comp-barra {
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(22, 50, 74, 0.08);
+    overflow: hidden;
+}
+
+.comp-barra i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--c);
+}
+
+.comp-pct {
+    margin-top: -4px;
+    color: var(--text-muted);
+    font-size: 0.68rem;
+}
+
+.comp-datos {
+    margin: 2px 0 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    display: grid;
+    gap: 4px;
+}
+
+.comp-datos > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.74rem;
+}
+
+.comp-datos dt {
+    color: var(--text-muted);
+}
+
+.comp-datos dd {
+    margin: 0;
+    color: var(--text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ===== Ficha: estudio ambiental ===== */
+.ambiental-caja {
+    position: relative;
+    padding: 14px 16px 14px 44px;
+    border-radius: 14px;
+    background: color-mix(in srgb, #1F7A36 8%, #fff);
+    border: 1px solid color-mix(in srgb, #1F7A36 22%, #fff);
+    color: var(--text);
+    font-size: 0.88rem;
+    line-height: 1.55;
+}
+
+/* Hoja como ícono */
+.ambiental-caja::before {
+    content: "";
+    position: absolute;
+    left: 14px;
+    top: 15px;
+    width: 18px;
+    height: 18px;
+    background: #1F7A36;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 3C9 3 4 9 4 16c0 1.7.4 3.3 1 4.6l1.7-1C8 15 11 12 16 10c-4 3-7 6-8.3 10.5C17 21 21 14 20 3z'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 3C9 3 4 9 4 16c0 1.7.4 3.3 1 4.6l1.7-1C8 15 11 12 16 10c-4 3-7 6-8.3 10.5C17 21 21 14 20 3z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.ambiental-caja p {
+    margin: 0;
+}
+
+.ambiental-caja p + p {
+    margin-top: 8px;
+}
+
+/* ===== Manuales sin archivo todavía ===== */
+.manual-item.manual-pendiente {
+    cursor: default;
+    opacity: 0.62;
+}
+
+.manual-item.manual-pendiente:hover {
+    background: none;
+}
+
+
+/* Con 10 programas: chips algo más compactos en portátiles para que todos
+   quepan en la barra sin pasar al menú "Más" */
+@media (min-width: 961px) and (max-width: 1500px) {
+    #topbar { gap: 10px; }
+    .filtro-chip { gap: 4px; padding: 5px 7px; font-size: 0.74rem; }
+    .filtro-punto { width: 12px; height: 12px; }
+    #programa-nav ul { gap: 3px; }
+}
+
+@media (min-width: 961px) and (max-width: 1400px) {
+    .filtro-chip { padding: 4px 6px; font-size: 0.7rem; }
+    .filtro-n { font-size: 0.66rem; }
+    .filtro-punto { width: 11px; height: 11px; }
+    #programa-nav ul { gap: 2px; }
+}
+
+
+/* ===== Retoques de la ficha (misma estructura, un solo cuadro) ===== */
+
+/* KPIs sin huecos: 4 → 2×2; 5 → 3 arriba y 2 abajo repartidos */
+.kpi-grid[data-n="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.kpi-grid[data-n="5"] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.kpi-grid[data-n="5"] .kpi:nth-child(-n+3) { grid-column: span 2; }
+.kpi-grid[data-n="5"] .kpi:nth-child(n+4) { grid-column: span 3; }
+
+.graf-tabs[hidden] {
+    display: none;
+}
+
+/* Sin pestañas, el título "Gráficos" queda alineado como las demás secciones */
+.ficha-seccion-head:has(.graf-tabs[hidden]) {
+    margin-bottom: 0;
+}
+
+/* Botón cerrar: foco discreto */
+#modal-close:focus {
+    outline: none;
+}
+
+#modal-close:focus-visible {
+    outline: 2px solid rgba(22, 50, 74, 0.35);
+    outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+    .kpi-grid[data-n="5"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi-grid[data-n="5"] .kpi:nth-child(n) { grid-column: auto; }
+    .kpi-grid[data-n="5"] .kpi:last-child { grid-column: 1 / -1; }
+}
+
+
+/* Sin títulos "Gráficos" ni "Galería": las pestañas de gráficos quedan a la
+   izquierda y, si hay un solo gráfico, la fila desaparece */
+#ficha-graficos .ficha-seccion-head {
+    justify-content: flex-start;
+}
+
+#ficha-graficos .ficha-seccion-head:has(.graf-tabs[hidden]) {
+    display: none;
+}
