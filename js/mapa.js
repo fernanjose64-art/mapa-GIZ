@@ -280,6 +280,8 @@
       'aria-label': [p.nombre, p.programa, p.ubicacion].filter(Boolean).join('. '),
     });
     const cuerpo = crearSvg('g', { class: 'marker-body' });
+    // Sombra como círculo simple: un filter: drop-shadow se recalcula en cada cuadro del zoom
+    cuerpo.append(crearSvg('circle', { class: 'marker-sombra', cy: 1, r: R_PUNTO + 1.5 }));
     cuerpo.append(crearSvg('circle', { class: 'marker-halo', r: R_PUNTO }));
     const hit = crearSvg('circle', { class: 'marker-hit', r: R_HIT });
     cuerpo.append(hit, crearSvg('circle', { class: 'marker-dot', r: R_PUNTO }));
@@ -307,7 +309,7 @@
      Abre la misma lista que la pestaña "Manual" del encabezado. No es un
      proyecto, así que ni los filtros ni las estadísticas lo tienen en cuenta.
      --------------------------------------------------------------------- */
-  const R_OFICINA = 11;
+  const R_OFICINA = 7;   // punto rojo simple, apenas más grande que los proyectos (6)
   const DATOS_MANUALES = window.MANUALES_GIZ || {};
 
   // "MANUAL-DE_ENERGIA.pdf" → "Manual de energia"
@@ -316,10 +318,11 @@
     return s === s.toUpperCase() ? s.charAt(0) + s.slice(1).toLowerCase() : s;
   }
 
-  const MANUALES = (DATOS_MANUALES.lista || []).filter(m => m && m.archivo).map(m => ({
+  // Un manual sin `archivo` se lista igual, marcado como "documento pendiente"
+  const MANUALES = (DATOS_MANUALES.lista || []).filter(m => m && (m.archivo || String(m.titulo || '').trim())).map(m => ({
     ...m,
     titulo: String(m.titulo || '').trim() || tituloDesdeArchivo(m.archivo),
-    url: (DATOS_MANUALES.carpeta || '') + encodeURIComponent(m.archivo),
+    url: m.archivo ? (DATOS_MANUALES.carpeta || '') + encodeURIComponent(m.archivo) : '',
   }));
 
   function crearOficina(datos) {
@@ -330,18 +333,16 @@
       class: 'marker oficina',
       tabindex: 0,
       role: 'button',
-      'aria-label': `${datos.nombre}, ${datos.direccion}. ${n} manuales y guías. Abrir lista`,
+      'aria-label': `${datos.nombre}, ${datos.direccion}. ${n} documentos descargables. Abrir lista`,
       'aria-haspopup': 'dialog',
       'aria-expanded': 'false',
     });
     const cuerpo = crearSvg('g', { class: 'marker-body' });
+    cuerpo.append(crearSvg('circle', { class: 'marker-sombra', cy: 1, r: R_OFICINA + 1.5 }));
     cuerpo.append(crearSvg('circle', { class: 'marker-halo', r: R_OFICINA }));
     const hit = crearSvg('circle', { class: 'marker-hit', r: R_HIT });
     cuerpo.append(hit);
     cuerpo.append(crearSvg('circle', { class: 'marker-dot', r: R_OFICINA }));
-    // Libro abierto
-    cuerpo.append(crearSvg('path', { class: 'oficina-icono', d: 'M-.6,-3.8C-2,-5.2 -4.5,-5.5 -6.5,-4.5V4.3C-4.5,3.5 -2,3.8 -.6,5Z' }));
-    cuerpo.append(crearSvg('path', { class: 'oficina-icono', d: 'M.6,-3.8C2,-5.2 4.5,-5.5 6.5,-4.5V4.3C4.5,3.5 2,3.8 .6,5Z' }));
     g.append(cuerpo);
     capaPuntos.append(g);
     return { ...datos, esOficina: true, x: pos.x, y: pos.y, dx: 0, dy: 0, radio: R_OFICINA, el: g, hit };
@@ -407,6 +408,10 @@
     });
   }
 
+  // Textos con tamaño fijo en pantalla. Se buscan una sola vez, no en cada cuadro;
+  // quien agregue textos nuevos con data-x debe volver a ponerlo en null.
+  let textosMapa = null;
+
   function renderPuntos() {
     const u = unidadesPorPx();
     separarPuntos(u);
@@ -414,7 +419,8 @@
       o.el.setAttribute('transform', `translate(${o.x + o.dx} ${o.y + o.dy}) scale(${u})`);
     });
     // Textos del mapa: se mueven con él, pero no cambian de tamaño
-    svg.querySelectorAll('[data-x]').forEach(el => {
+    if (!textosMapa) textosMapa = [...svg.querySelectorAll('[data-x]')];
+    textosMapa.forEach(el => {
       el.setAttribute('transform', `translate(${el.dataset.x} ${el.dataset.y}) scale(${u})`);
     });
     // El tooltip y la lista acompañan al punto si el mapa se mueve
@@ -492,6 +498,7 @@
       capaDebug.append(g);
       filas.push({ ciudad: c.nombre, x: pos.x.toFixed(1), y: pos.y.toFixed(1), esperado: c.depto, cae_en: real, ok });
     });
+    textosMapa = null; // hay textos nuevos con data-x
     console.table(filas);
 
     // Panel en pantalla con el resultado de la calibración
@@ -719,16 +726,21 @@
     const boton = document.createElement('button');
     boton.type = 'button';
     boton.className = 'manual-item';
-    const detalle = textoManual(m);
+    const detalle = m.url ? textoManual(m) : [textoManual(m), 'Documento pendiente'].filter(Boolean).join(' · ');
     const descripcion = String(m.descripcion || '').trim();
-    boton.setAttribute('aria-label', [m.titulo, descripcion, detalle, 'Abrir documento'].filter(Boolean).join('. '));
+    boton.setAttribute('aria-label', [m.titulo, descripcion, detalle, m.url ? 'Abrir documento' : ''].filter(Boolean).join('. '));
     boton.innerHTML = '<span class="manual-icono" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 1.5h5.5L13 5v9.5H4zM9.5 1.5V5H13M6.2 8h4.6M6.2 10.8h4.6"/></svg></span><span class="manual-texto"><span class="manual-nombre"></span><span class="manual-desc"></span><span class="manual-detalle"></span></span>';
     boton.querySelector('.manual-nombre').textContent = m.titulo;
     boton.querySelector('.manual-desc').textContent = descripcion;
     boton.querySelector('.manual-detalle').textContent = detalle;
-    boton.addEventListener('click', () => {
-      window.VisorPDF.abrir({ titulo: m.titulo, detalle, url: m.url, archivo: m.archivo });
-    });
+    if (m.url) {
+      boton.addEventListener('click', () => {
+        window.VisorPDF.abrir({ titulo: m.titulo, detalle, url: m.url, archivo: m.archivo });
+      });
+    } else {
+      boton.disabled = true;
+      boton.classList.add('manual-pendiente');
+    }
     li.append(boton);
     return li;
   }
@@ -992,10 +1004,19 @@
   /* ---------------------------------------------------------------------
      Tarjeta de estadísticas (derecha): se calcula con los proyectos visibles
      ---------------------------------------------------------------------
-     · Potencia instalada: solo proyectos de generación (ER o mixtos). En EE el campo potencia_kW es la carga nueva de los equipos,
-       no generación, así que no se suma.
-     · Emisiones evitadas: suma de co2Evitado_tAnio de los proyectos visibles.
+     · Potencia instalada: solo proyectos (no asistencias técnicas ni
+       capacitaciones, cuyas cifras salen de estudios) y solo de generación
+       (ER o mixtos). En EE el campo potencia_kW es la carga nueva de los
+       equipos, no generación, así que no se suma.
+     · Emisiones evitadas: suma de co2Evitado_tAnio, también solo de proyectos.
+     · Estudios y capacitaciones: suma de los campos "estudios" y
+       "capacitaciones" de data/proyectos.js (un punto puede valer varias,
+       ej. GET.transform = 3 capacitaciones).
+     · Proyectos: puntos visibles que no son estudio ni capacitación.
+     · Manuales: documentos de data/manuales.js (no dependen del filtro).
      --------------------------------------------------------------------- */
+  const cantidad = v => (Number.isFinite(v) && v > 0 ? v : 0);
+  const esProyecto = p => !cantidad(p.estudios) && !cantidad(p.capacitaciones);
   const statEls = {};
   document.querySelectorAll('[data-stat]').forEach(el => { statEls[el.dataset.stat] = el; });
   const valoresStat = {};    // último valor mostrado (para animar desde ahí)
@@ -1007,12 +1028,15 @@
   function calcularEstadisticas(lista) {
     const num = v => (Number.isFinite(v) ? v : 0);
     return {
-      proyectos: lista.length,
+      proyectos: lista.filter(esProyecto).length,
       departamentos: new Set(lista.map(p => p.departamento)).size,
       potencia: lista
-        .filter(p => claveTipo(p) !== 'EE')
-        .reduce((s, p) => s + num(p.potencia_kW), 0) / 1000,
-      co2: lista.reduce((s, p) => s + num(p.co2Evitado_tAnio), 0),
+        .filter(p => esProyecto(p) && claveTipo(p) !== 'EE')
+        .reduce((s, p) => s + num(p.potencia_kW), 0), // en kW
+      co2: lista.filter(esProyecto).reduce((s, p) => s + num(p.co2Evitado_tAnio), 0),
+      estudios: lista.reduce((s, p) => s + cantidad(p.estudios), 0),
+      capacitaciones: lista.reduce((s, p) => s + cantidad(p.capacitaciones), 0),
+      manuales: MANUALES.length,
     };
   }
 
@@ -1020,8 +1044,13 @@
     proyectos: v => fmtEntero.format(v),
     departamentos: v => fmtEntero.format(v),
     // Con menos de 1 MW se muestran 2 decimales (0.06 en vez de 0.1)
-    potencia: v => (v <= 0 ? '0' : v < 1 ? fmt2.format(v) : fmt1.format(v)),
+    // kW si es menos de 1 MW; si no, MW con un decimal (la unidad la pone actualizarEstadisticas)
+    // (la unidad depende del valor final, así no cambia a media animación)
+    potencia: v => (v <= 0 ? '0' : (valoresStat.potencia || 0) < 1000 ? fmtEntero.format(v) : fmt1.format(v / 1000)),
     co2: v => fmtEntero.format(v),
+    estudios: v => fmtEntero.format(v),
+    capacitaciones: v => fmtEntero.format(v),
+    manuales: v => fmtEntero.format(v),
   };
 
   // Animación de conteo desde el valor anterior hasta el nuevo
@@ -1055,7 +1084,7 @@
   }
 
   const puntosStat = crearMarcas('stat-puntos',
-    PROGRAMAS.flatMap(g => marcadores.filter(m => m.p.programa === g.nombre)),
+    PROGRAMAS.flatMap(g => marcadores.filter(m => m.p.programa === g.nombre && esProyecto(m.p))),
     m => colorProyecto(m.p));
 
   const centroX = path => { const b = path.getBBox(); return b.x + b.width / 2; };
@@ -1068,7 +1097,11 @@
     const visibles = marcadores.filter(m => !m.oculto).map(m => m.p);
     const datos = calcularEstadisticas(visibles);
     Object.keys(datos).forEach(k => animarNumero(k, datos[k]));
+    document.getElementById('stat-unidad-potencia').textContent = datos.potencia < 1000 ? 'kW' : 'MW';
     document.getElementById('stat-txt-proyectos').textContent = datos.proyectos === 1 ? 'proyecto' : 'proyectos';
+    document.getElementById('stat-txt-estudios').textContent = datos.estudios === 1 ? 'asistencia técnica' : 'asistencias técnicas';
+    document.getElementById('stat-txt-capacitaciones').textContent = datos.capacitaciones === 1 ? 'capacitación' : 'capacitaciones';
+    document.getElementById('stat-txt-manuales').textContent = datos.manuales === 1 ? 'documento' : 'documentos';
 
     const conProyectos = new Set(visibles.map(p => p.departamento));
     puntosStat.forEach(({ item, el }) => el.classList.toggle('apagado', item.oculto));
@@ -1086,7 +1119,7 @@
   function mostrarTooltip(obj) {
     if (obj.el === anclaPanel) return; // ya se ve su lista
     if (obj === oficina) {
-      ttTitulo.textContent = `Manuales y guías (${MANUALES.length}) · clic para ver lista`;
+      ttTitulo.textContent = `Documentos descargables (${MANUALES.length}) · clic para ver lista`;
       ttLugar.textContent = obj.nombre;
       tooltip.style.setProperty('--c', 'var(--red)');
     } else {
@@ -1298,12 +1331,18 @@
     return s;
   }
 
+  // "Proyecto 4E" + fase "4E-III" → "Proyecto 4E · Fase III" (sin repetir 4E)
+  function etiquetaPrograma(p) {
+    const fase = String(p.fase || '').trim().replace(/^4E[\s-]*/i, '');
+    return [p.programa, fase ? `Fase ${fase}` : ''].filter(Boolean).join(' · ');
+  }
+
   function rellenarEncabezado(p) {
     modalLugar.textContent = p.ubicacion || p.departamento || '';
     modalNombre.textContent = p.nombre;
     modalChips.replaceChildren();
     if (p.programa) {
-      const chip = crearChip(p.programa, 'chip-proyecto');
+      const chip = crearChip(etiquetaPrograma(p), 'chip-proyecto');
       chip.style.setProperty('--c', colorProyecto(p));
       chip.prepend(Object.assign(document.createElement('span'), { className: 'chip-dot' }));
       modalChips.append(chip);
@@ -1326,6 +1365,7 @@
     // (ej. capacitaciones o estudios de viabilidad) se oculta todo el bloque.
     const conDato = kpis.filter(k => tieneValor(k.valor));
     fichaKpis.hidden = !conDato.length;
+    fichaKpis.dataset.n = conDato.length; // para repartir las filas sin huecos (CSS)
     fichaKpis.replaceChildren(...conDato.map(k => {
       const div = document.createElement('div');
       div.className = 'kpi';
@@ -1362,37 +1402,17 @@
 
   // Pares clave–valor: las filas sin dato no se muestran; si no queda
   // ninguna, se oculta la sección completa.
-  // Parte de un proyecto: "ER · 84 kW · 164 MWh/año · 97.5 tCO₂eq/año · GIZ 75,852 · Socio 1,200"
-  function textoComponente(c) {
-    const con = (v, formato) => (tieneValor(v) ? (f => `${f.v} ${f.u}`.trim())(formato(v)) : '');
-    const dinero = (quien, v) => (tieneValor(v) ? `${quien} ${formatoDinero(v).v}` : '');
-    return [
-      c.tipo,
-      // En eficiencia, potencia_kW es la carga de los equipos, no generación
-      c.tipo === 'ER' ? con(c.potencia_kW, formatoPotencia) : '',
-      con(c.energiaAnual_kWh, formatoEnergia),
-      tieneValor(c.co2Evitado_tAnio) ? `${fmtNum(c.co2Evitado_tAnio)} tCO₂eq/año` : '',
-      dinero('GIZ', c.inversionGIZ),
-      dinero('Socio', c.inversionSocio),
-    ].filter(Boolean).join(' · ');
-  }
-
   function rellenarFichaTecnica(p) {
     const socios = Array.isArray(p.socios) ? p.socios.filter(Boolean).join(', ') : (p.socios || '');
     const beneficiarios = Array.isArray(p.beneficiarios) ? p.beneficiarios.join(', ') : p.beneficiarios;
+    // Programa, tipo, tipo de trabajo, ubicación y fecha ya están en el encabezado
     const filas = [
-      { k: 'Programa', v: [p.programa, p.fase].filter(Boolean).join(' · ') },
-      { k: 'Tipo de trabajo', v: p.servicio },
-      { k: 'Tipo', v: claveTipo(p) ? `${claveTipo(p)} · ${TIPOS[claveTipo(p)]}` : '' },
       { k: 'Estado', v: p.estado },
       { k: 'Departamento', v: p.departamento },
-      { k: 'Ubicación', v: p.ubicacion },
-      { k: 'Fecha', v: textoFecha(p) },
       { k: 'Socios', v: socios },
       { k: 'Beneficiarios', v: beneficiarios != null ? String(beneficiarios).trim() : '' },
       { k: 'Potencia previa', v: tieneValor(p.potenciaPrevia_kW) ? (f => `${f.v} ${f.u}`)(formatoPotencia(p.potenciaPrevia_kW)) : '' },
       { k: 'Observaciones', v: tieneTexto(p.descripcion) ? p.observaciones : '' },
-      ...(p.componentes || []).map(c => ({ k: c.nombre, v: textoComponente(c) })),
     ];
     fichaTecnica.replaceChildren();
     filas.forEach(f => {
@@ -1406,11 +1426,91 @@
     fichaTecnica.closest('section').hidden = !fichaTecnica.children.length;
   }
 
+  // Componentes del proyecto en tarjetas: tipo, cifras y una barra con su
+  // parte de la energía total del proyecto. Se oculta si no hay componentes.
+  const fichaComponentes = document.getElementById('ficha-componentes');
+  const listaComponentes = document.getElementById('componentes-lista');
+  const COLOR_TIPO = { ER: '#1F7A36', EE: '#0A84E0' };
+
+  function rellenarComponentes(p) {
+    const comps = (Array.isArray(p.componentes) ? p.componentes : []).filter(c => c && c.nombre);
+    fichaComponentes.hidden = !comps.length;
+    listaComponentes.replaceChildren();
+    if (!comps.length) return;
+    const totalEnergia = comps.reduce((s, c) => s + (tieneValor(c.energiaAnual_kWh) ? c.energiaAnual_kWh : 0), 0);
+    comps.forEach(c => {
+      const card = document.createElement('article');
+      card.className = 'comp-card';
+      card.style.setProperty('--c', COLOR_TIPO[c.tipo] || 'var(--petrol)');
+      const cab = document.createElement('header');
+      cab.className = 'comp-cab';
+      cab.append(Object.assign(document.createElement('h5'), { textContent: c.nombre }));
+      if (c.tipo) cab.append(Object.assign(document.createElement('span'), { className: 'comp-tipo', textContent: c.tipo }));
+      card.append(cab);
+
+      if (tieneValor(c.energiaAnual_kWh)) {
+        const f = formatoEnergia(c.energiaAnual_kWh);
+        const v = document.createElement('p');
+        v.className = 'comp-valor';
+        v.textContent = f.v;
+        v.append(Object.assign(document.createElement('small'), { textContent: ` ${f.u}` }));
+        card.append(v);
+        if (totalEnergia > 0) {
+          const pct = (c.energiaAnual_kWh / totalEnergia) * 100;
+          const barra = document.createElement('div');
+          barra.className = 'comp-barra';
+          barra.title = `${fmtNum(pct, 1)} % de la energía del proyecto`;
+          barra.innerHTML = '<i></i>';
+          barra.firstChild.style.width = `${Math.max(pct, 1.5)}%`;
+          const nota = Object.assign(document.createElement('span'), { className: 'comp-pct', textContent: `${fmtNum(pct, 1)} % del total` });
+          card.append(barra, nota);
+        }
+      }
+
+      const datos = [
+        c.tipo === 'ER' && tieneValor(c.potencia_kW) ? ['Potencia', (f => `${f.v} ${f.u}`)(formatoPotencia(c.potencia_kW))] : null,
+        tieneValor(c.co2Evitado_tAnio) ? ['CO₂ evitado', `${fmtNum(c.co2Evitado_tAnio)} t/año`] : null,
+        tieneValor(c.inversionGIZ) ? ['Inversión GIZ', formatoDinero(c.inversionGIZ).v] : null,
+        tieneValor(c.inversionSocio) ? ['Inversión socio', formatoDinero(c.inversionSocio).v] : null,
+      ].filter(Boolean);
+      if (datos.length) {
+        const dl = document.createElement('dl');
+        dl.className = 'comp-datos';
+        datos.forEach(([k, v]) => {
+          const fila = document.createElement('div');
+          fila.append(Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: v }));
+          dl.append(fila);
+        });
+        card.append(dl);
+      }
+      listaComponentes.append(card);
+    });
+  }
+
+  // Estudio ambiental: `estudioAmbiental` puede ser texto o { titulo, texto }.
+  // Párrafos separados por línea en blanco. Sin dato, la sección se oculta.
+  const fichaAmbiental = document.getElementById('ficha-ambiental');
+  const textoAmbiental = document.getElementById('ambiental-texto');
+
+  function rellenarAmbiental(p) {
+    const e = p.estudioAmbiental;
+    const texto = typeof e === 'string' ? e : (e && e.texto) || '';
+    const titulo = (e && typeof e === 'object' && e.titulo) || 'Estudio ambiental';
+    fichaAmbiental.hidden = !tieneTexto(texto);
+    fichaAmbiental.querySelector('h4').textContent = titulo;
+    textoAmbiental.replaceChildren(...String(texto).split(/\n\s*\n/)
+      .map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean)
+      .map(s => Object.assign(document.createElement('p'), { textContent: s })));
+  }
+
   function rellenarFicha(p) {
     rellenarEncabezado(p);
     rellenarKpis(p);
     rellenarDescripcion(p);
     rellenarFichaTecnica(p);
+    rellenarVideo(p);
+    rellenarComponentes(p);
+    rellenarAmbiental(p);
     modalInfo.scrollTop = 0;
     prepararGraficos(p);
   }
@@ -1446,6 +1546,10 @@
   // ¿Qué pestañas tienen datos para este proyecto?
   function pestanasDisponibles(p) {
     const lista = [];
+    const comps = (p.componentes || []).filter(c => c && tieneValor(c.energiaAnual_kWh));
+    if (comps.length > 1) {
+      lista.push({ id: 'componentes', titulo: 'Componentes', dibujar: dibujarComponentes });
+    }
     if (tieneValor(p.potenciaPrevia_kW) && tieneValor(p.potencia_kW)) {
       lista.push({ id: 'potencia', titulo: 'Potencia', dibujar: dibujarPotencia });
     }
@@ -1491,6 +1595,7 @@
       });
       grafTabs.append(b);
     });
+    grafTabs.hidden = pestanas.length < 2; // un solo gráfico: sin botón de pestaña
     pestanaActiva = pestanas[0];
     marcarPestana();
     grafPanel._proyecto = p;
@@ -1586,7 +1691,7 @@
     const giz = tieneValor(p.inversionGIZ) ? p.inversionGIZ : 0;
     const socio = tieneValor(p.inversionSocio) ? p.inversionSocio : 0;
     const total = giz + socio;
-    const { canvas, caja } = lienzo(200, 'Inversión por aportante');
+    const { canvas, caja } = lienzo(170, 'Inversión por aportante');
     caja.classList.add('graf-dona');
     const centro = document.createElement('div');
     centro.className = 'graf-centro';
@@ -1639,6 +1744,107 @@
     };
     centrar();
     g.options.onResize = () => requestAnimationFrame(centrar);
+  }
+
+  // 0. Componentes: energía y CO₂ por componente (dona) e inversión
+  //    GIZ/socio por componente (barras apiladas)
+  function dibujarComponentes(p) {
+    const comps = (p.componentes || []).filter(c => c && c.nombre);
+    const paleta = ['#1F7A36', '#F36728', '#0A84E0', '#D4A017', '#7B3FA8', '#14D3C5'];
+    const colores = comps.map((c, i) => paleta[i % paleta.length]);
+
+    // Dona de energía con el total al centro
+    const conEnergia = comps.filter(c => tieneValor(c.energiaAnual_kWh));
+    const total = conEnergia.reduce((s, c) => s + c.energiaAnual_kWh, 0);
+    const { canvas, caja } = lienzo(180, 'Energía anual por componente');
+    caja.classList.add('graf-dona');
+    const centro = document.createElement('div');
+    centro.className = 'graf-centro';
+    centro.innerHTML = '<strong></strong><span></span>';
+    const ft = formatoEnergia(total);
+    centro.querySelector('strong').textContent = ft.v;
+    centro.querySelector('span').textContent = ft.u;
+    caja.append(centro);
+    graficos.push(new Chart(canvas, {
+      type: 'doughnut',
+      data: {
+        labels: conEnergia.map(c => c.nombre),
+        datasets: [{
+          data: conEnergia.map(c => c.energiaAnual_kWh),
+          backgroundColor: conEnergia.map(c => colores[comps.indexOf(c)]),
+          borderColor: '#fff',
+          borderWidth: 2,
+          hoverOffset: 6,
+        }],
+      },
+      options: {
+        maintainAspectRatio: false,
+        cutout: '66%',
+        layout: { padding: { right: 8 } },
+        plugins: {
+          legend: {
+            position: 'right',
+            labels: {
+              color: cssVar('--text'),
+              usePointStyle: true,
+              pointStyle: 'circle',
+              boxWidth: 8,
+              generateLabels: chart => Chart.overrides.doughnut.plugins.legend.labels.generateLabels(chart).map(l => {
+                const v = chart.data.datasets[0].data[l.index];
+                l.text = `${l.text}: ${total ? fmtNum((v / total) * 100, 1) : 0} %`;
+                return l;
+              }),
+            },
+          },
+          tooltip: {
+            callbacks: {
+              label: c => {
+                const comp = conEnergia[c.dataIndex];
+                const f = formatoEnergia(c.raw);
+                const co2 = tieneValor(comp.co2Evitado_tAnio) ? ` · ${fmtNum(comp.co2Evitado_tAnio)} tCO₂eq/año` : '';
+                return ` ${f.v} ${f.u} (${fmtNum((c.raw / total) * 100, 1)} %)${co2}`;
+              },
+            },
+          },
+        },
+      },
+    }));
+    const g = graficos[graficos.length - 1];
+    const centrar = () => {
+      const a = g.chartArea;
+      if (!a) return;
+      centro.style.left = `${(a.left + a.right) / 2}px`;
+      centro.style.top = `${(a.top + a.bottom) / 2}px`;
+    };
+    centrar();
+    g.options.onResize = () => requestAnimationFrame(centrar);
+
+    // Inversión por componente (GIZ + socio apilados)
+    const conInversion = comps.filter(c => tieneValor(c.inversionGIZ) || tieneValor(c.inversionSocio));
+    if (!conInversion.length) return;
+    const { canvas: c2 } = lienzo(34 * conInversion.length + 46, 'Inversión por componente');
+    graficos.push(new Chart(c2, {
+      type: 'bar',
+      data: {
+        labels: conInversion.map(c => c.nombre),
+        datasets: [
+          { label: 'GIZ', data: conInversion.map(c => c.inversionGIZ || 0), backgroundColor: cssVar('--petrol'), borderRadius: 4, barThickness: 16 },
+          { label: 'Socio', data: conInversion.map(c => c.inversionSocio || 0), backgroundColor: cssVar('--gold'), borderRadius: 4, barThickness: 16 },
+        ],
+      },
+      options: {
+        indexAxis: 'y',
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'top', align: 'end', labels: { color: cssVar('--text'), usePointStyle: true, pointStyle: 'circle', boxWidth: 8 } },
+          tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${fmtNum(c.raw, 0)}` } },
+        },
+        scales: {
+          x: { ...ejeSuave, stacked: true, beginAtZero: true, ticks: { maxTicksLimit: 5, callback: v => (v >= 1e3 ? `${fmtNum(v / 1e3)} k` : fmtNum(v)) } },
+          y: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { color: cssVar('--text'), font: { weight: 600 } } },
+        },
+      },
+    }));
   }
 
   // 3. Contexto: este proyecto frente al resto de su programa.
@@ -1764,6 +1970,25 @@
     }, dur(RETARDO_FICHA));
   }
 
+  /* Video de YouTube: el campo "video" acepta el enlace normal
+     (youtu.be/ID o youtube.com/watch?v=ID). Se carga al abrir la ficha y se
+     descarga al cerrarla, así el video deja de sonar. */
+  const fichaVideo = document.getElementById('modal-video');
+  const videoIframe = document.getElementById('video-iframe');
+  const videoEnlace = document.getElementById('video-enlace');
+
+  function idYoutube(url) {
+    const m = String(url || '').match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/)([\w-]{11})/);
+    return m ? m[1] : '';
+  }
+
+  function rellenarVideo(p) {
+    const id = idYoutube(p.video);
+    fichaVideo.hidden = !id;
+    videoIframe.src = id ? `https://www.youtube-nocookie.com/embed/${id}?rel=0` : 'about:blank';
+    videoEnlace.href = id ? `https://www.youtube.com/watch?v=${id}` : '#';
+  }
+
   function cerrarProyecto() {
     if (!abierto) return;
     const { marcador, previo } = abierto;
@@ -1774,6 +1999,7 @@
     cerrarVisor();
     detenerCarrusel();
     destruirGraficos();
+    videoIframe.src = 'about:blank'; // detiene el video
 
     setTimeout(() => {
       if (abierto) return; // se abrió otro mientras tanto
