@@ -7,6 +7,7 @@
 //   descripcion Texto breve para la lista. Vacío = no se muestra.
 //   anio        Año de publicación, ej. 2014. null = no se muestra.
 //   archivo     Nombre exacto del PDF dentro de la carpeta (con su extensión).
+//               null = el documento se lista como "pendiente" y no se abre.
 //   paginas     Número de páginas para la lista. null = no se muestra.
 window.MANUALES_GIZ = {
   oficina: {
@@ -24,5 +25,6 @@ window.MANUALES_GIZ = {
     { titulo: 'Manual para la preparación de auditorías energéticas', descripcion: '', anio: null, archivo: 'Manual para prepracion de auditorias energeticas.pdf', paginas: 80 },
     { titulo: 'Manual de eficiencia energética en la construcción de edificaciones para Honduras', descripcion: '', anio: null, archivo: 'MANUAL-DE-EFICIENCIA-ENERGETICA-EN-LA-CONSTRUCCION-DE-EDIFICACIONES-EN-HONDURAS.pdf', paginas: 70 },
      { titulo: 'Estrategia nacional de Movilidad electrica de Honduras 2023', descripcion: '', anio: null, archivo: 'Estrategia-Nacional-de-Movilidad-Electrica-de-Honduras_2023.pdf', paginas: 44 },
+    { titulo: 'Técnico en eficiencia energética y energía renovable', descripcion: '', anio: null, archivo: null, paginas: null },
   ],
 };
