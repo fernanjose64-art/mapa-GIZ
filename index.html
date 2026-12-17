@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Proyectos GIZ Honduras</title>
 
-    <link rel="stylesheet" href="map.css?v=23">
+    <link rel="stylesheet" href="map.css?v=12">
 
 </head>
 <body>
@@ -47,26 +47,18 @@
           <!-- Indicadores clave -->
           <div id="ficha-kpis" class="kpi-grid"></div>
 
-          <section class="ficha-seccion">
-            <h4>Descripción</h4>
-            <div id="modal-resumen"></div>
-          </section>
-
-          <!-- Galería: solo si el proyecto tiene fotos que cargan bien -->
-          <section id="modal-media" class="ficha-seccion" hidden>
-            <div id="carrusel">
-              <div id="carrusel-slides"></div>
-              <button type="button" class="carrusel-flecha" id="carrusel-prev" aria-label="Foto anterior" hidden>&lsaquo;</button>
-              <button type="button" class="carrusel-flecha" id="carrusel-next" aria-label="Foto siguiente" hidden>&rsaquo;</button>
-              <div id="carrusel-dots"></div>
-            </div>
-          </section>
           <!-- Gráficos (pestañas); se oculta si el proyecto no tiene datos -->
           <section id="ficha-graficos" class="ficha-seccion" hidden>
             <div class="ficha-seccion-head">
+              <h4>Gráficos</h4>
               <div id="graf-tabs" class="graf-tabs" role="tablist" aria-label="Gráficos del proyecto"></div>
             </div>
             <div id="graf-panel" role="tabpanel"></div>
+          </section>
+
+          <section class="ficha-seccion">
+            <h4>Descripción</h4>
+            <div id="modal-resumen"></div>
           </section>
 
           <section class="ficha-seccion">
@@ -74,18 +66,16 @@
             <dl id="ficha-tecnica"></dl>
           </section>
 
-          <!-- Componentes del proyecto (tarjetas); solo si tiene "componentes" -->
-          <section id="ficha-componentes" class="ficha-seccion" hidden>
-            <h4>Componentes</h4>
-            <div id="componentes-lista" class="comp-grid"></div>
+          <!-- Galería: solo si el proyecto tiene fotos que cargan bien -->
+          <section id="modal-media" class="ficha-seccion" hidden>
+            <h4>Galería</h4>
+            <div id="carrusel">
+              <div id="carrusel-slides"></div>
+              <button type="button" class="carrusel-flecha" id="carrusel-prev" aria-label="Foto anterior" hidden>&lsaquo;</button>
+              <button type="button" class="carrusel-flecha" id="carrusel-next" aria-label="Foto siguiente" hidden>&rsaquo;</button>
+              <div id="carrusel-dots"></div>
+            </div>
           </section>
-
-          <!-- Estudio ambiental; solo si el proyecto tiene "estudioAmbiental" -->
-          <section id="ficha-ambiental" class="ficha-seccion" hidden>
-            <h4>Estudio ambiental</h4>
-            <div id="ambiental-texto" class="ambiental-caja"></div>
-          </section>
-
         </section>
       </div>
 
@@ -273,13 +263,6 @@
           <!-- Un tramo por departamento, de occidente a oriente -->
           <div class="stat-tramos" id="stat-tramos" aria-hidden="true"></div>
         </div>
-        <!-- Otros trabajos (no se cuentan como proyectos): estudios y capacitaciones
-             según el filtro; manuales disponibles en las oficinas de GIZ -->
-        <div class="stat-trabajos">
-          <p><span class="stat-num" data-stat="estudios">0</span> <span class="stat-label" id="stat-txt-estudios">estudios</span></p>
-          <p><span class="stat-num" data-stat="capacitaciones">0</span> <span class="stat-label" id="stat-txt-capacitaciones">capacitaciones</span></p>
-          <p><span class="stat-num" data-stat="manuales">0</span> <span class="stat-label" id="stat-txt-manuales">manuales</span></p>
-        </div>
         <dl class="stat-filas">
           <div>
             <dt class="stat-label">Potencia instalada</dt>
@@ -290,7 +273,6 @@
             <dd><span class="stat-num" data-stat="co2">0</span> t</dd>
           </div>
         </dl>
-
       </aside>
     </main>
     </div>
@@ -298,12 +280,12 @@
 <!-- Gráficos de la ficha (Chart.js 4.4.1, copia local: evita los avisos de Tracking Prevention) -->
 <script src="js/chart.umd.min.js"></script>
 <!-- Datos: define window.PROYECTOS (sin fetch, para que funcione con file://) -->
-<script src="data/proyectos.js?v=22"></script>
+<script src="data/proyectos.js?v=9"></script>
 <!-- Países vecinos: define window.VECINOS -->
 <script src="data/vecinos.js?v=2"></script>
 <!-- Manuales y guías: define window.MANUALES_GIZ; para agregar uno basta con editar este archivo -->
-<script src="data/manuales.js?v=2"></script>
+<script src="data/manuales.js?v=1"></script>
 <script src="js/visor-pdf.js?v=1"></script>
-<script src="js/mapa.js?v=19"></script>
+<script src="js/mapa.js?v=11"></script>
 </body>
 </html>
